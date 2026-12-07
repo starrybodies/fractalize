@@ -1,0 +1,19 @@
+# audio stays out of the repo
+*.mp3
+*.wav
+*.flac
+*.aif
+*.aiff
+*.m4a
+*.ogg
+*.npy
+stems/
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
