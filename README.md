@@ -55,8 +55,9 @@ A five-minute song takes about a minute and a half on two CPU cores and needs ab
 | `--throw` | 1.0 | Echo and long hall on the ends of phrases |
 | `--swell` | 1.0 | Reversed breaths before phrases; 0 turns them off |
 | `--sustain` | 10 | Seconds a note rings on in quiet passages |
+| `--ceiling` | -2 | While the music plays, the layer stays at least this many dB under the song. Pauses and the ending are exempt; 99 turns it off |
 | `--halo-db`, `--space-db` | -10.5, -15 | Levels of the layer and the hall, relative to the song |
-| `--bpm` | detected | Set the tempo yourself if detection is off |
+| `--bpm` | detected | The pulse you'd tap along to, if detection is off. fractalize fine-tunes it within 2% and still finds where the beats fall |
 | `--stems DIR` | | Also write each layer as FLAC (before time dilation) |
 
 `fractalize -h` lists every option.
@@ -106,8 +107,9 @@ reports how much of a layer's energy lands on pitches the song itself is soundin
 
 ## Notes
 
-- So far it's been tuned on one song: tonal, voice-led, with real pauses. A song without pauses only gets shallow dips at its deepest breath points.
-- For beat-driven music, check the `beat` line in the log and pass `--bpm` if the tempo is wrong.
+- So far it's been tuned on two songs: a tonal, voice-led piece with real pauses, and a slow soul groove with a strings intro and a spoken passage.
+- Only a pause that ends a phrase counts. Gaps inside a quiet passage, like the silences between spoken lines, don't bend time. A song without real pauses only gets shallow dips at its deepest breath points.
+- On slow grooves, tempo detection can lock onto double time. If the `beat` line in the log is twice what you'd tap, pass `--bpm` with the pulse you'd tap along to.
 - Output is 48 kHz. The log lists every moment where time bends.
 - Tested with Python 3.13, NumPy 2.5 and SciPy 1.18.
 

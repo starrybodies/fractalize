@@ -1,7 +1,7 @@
 """air.py - the time-domain side of the 9D filter: glints, echo, hall, breaths. All of it processes the song's
 own sound; none of it generates a tone."""
 import numpy as np
-from scipy import signal
+from scipy import ndimage, signal
 
 from . import halo as f1
 
@@ -89,6 +89,38 @@ def breath(out, src, t_on, rel=0.3, t60=2.2, length=1.4, seed=5):
     fade = int(0.04 * SR)
     wet[:, -fade:] *= np.linspace(1, 0, fade, dtype=np.float32)
     out[:, s_on - m:s_on] += rel * pk * wet / (np.abs(wet).max() + 1e-9)
+
+
+def ceiling_gain(dry, layer, free, ceil_db, n_song, win=3.0, hop=0.25):
+    """Per-sample gain that keeps `layer` at least -ceil_db dB under the song's level over the last few seconds,
+    wherever the music is playing. `free` lists (t0, t1) spans where the layer may ring above the song (pauses that
+    end a phrase, the ending). Returns (gain or None if no reduction is needed anywhere, largest reduction in dB,
+    share of the song reduced)."""
+    hp = signal.butter(2, 100, "high", fs=SR, output="sos")
+    sh = signal.butter(1, 1500, "high", fs=SR, output="sos")
+    h = int(hop * SR)
+
+    def level(x):                                   # roughly K-weighted, as loudness meters hear it
+        y = signal.sosfilt(hp, x, axis=1)
+        y = y + 0.58 * signal.sosfilt(sh, y, axis=1)
+        p = (y.astype(np.float64) ** 2).mean(axis=0)
+        n = len(p) // h
+        b = p[:n * h].reshape(n, h).mean(axis=1)
+        return 10 * np.log10(ndimage.uniform_filter1d(b, int(win / hop), mode="nearest") + 1e-12)
+
+    sd, sl = level(dry[:, :n_song]), level(layer[:, :n_song])
+    tb = (np.arange(len(sd)) + 0.5) * hop
+    red = ndimage.maximum_filter1d(np.maximum(sl - sd - ceil_db, 0.0), int(win / hop), mode="nearest")
+    for t0, t1 in free:
+        red[(tb >= t0) & (tb <= t1)] = 0.0
+    red[sd < sd.max() - 45] = 0.0                   # near-silence: nothing to sit under
+    red = ndimage.uniform_filter1d(red, int(1.0 / hop), mode="nearest")
+    red[red < 1e-6] = 0.0
+    if not red.any():
+        return None, 0.0, 0.0
+    gain = np.ones(layer.shape[1], np.float32)
+    gain[:n_song] = np.interp(np.arange(n_song) / SR, tb, 10 ** (-red / 20))
+    return gain, float(red.max()), float((red > 0.1).mean())
 
 
 def to_samples(curve, tt, L):

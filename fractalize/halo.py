@@ -111,8 +111,9 @@ def scatter_synth(W, length, rng):
 
 
 # -------------------------------------------------------------- tempo
-def estimate_beat(mono):
-    """Returns (beat period in s, phase in s). Rough global grid; fine for loose music."""
+def estimate_beat(mono, period=None):
+    """Returns (beat period in s, phase in s). Rough global grid; fine for loose music.
+    `period` (s) is a tempo hint, e.g. from --bpm: it is only fine-tuned (within 2%) before the phase is found."""
     n, hop = 1024, 256
     win = np.hanning(n).astype(np.float32)
     T = 1 + (len(mono) - n) // hop
@@ -138,10 +139,13 @@ def estimate_beat(mono):
     ac = sfft.irfft(np.abs(S) ** 2, nf)[:T]
     ac /= ac[0] + 1e-12
     lags = np.arange(T) / fr
-    lo, hi = int(0.3 * fr), int(1.0 * fr)
-    prior = np.exp(-0.5 * (np.log2(lags[lo:hi] / 0.5) / 0.6) ** 2)
-    p0 = lags[lo + int(np.argmax(ac[lo:hi] * prior))]
-    cand = p0 * np.linspace(0.97, 1.03, 601)
+    if period is None:
+        lo, hi = int(0.3 * fr), int(1.0 * fr)
+        prior = np.exp(-0.5 * (np.log2(lags[lo:hi] / 0.5) / 0.6) ** 2)
+        p0 = lags[lo + int(np.argmax(ac[lo:hi] * prior))]
+        cand = p0 * np.linspace(0.97, 1.03, 601)
+    else:
+        cand = float(period) * np.linspace(0.98, 1.02, 401)
     mult = np.arange(1, 17)
     score = [np.interp(mult * p * fr, np.arange(T), ac).sum() for p in cand]
     P = float(cand[int(np.argmax(score))])

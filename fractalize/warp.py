@@ -26,11 +26,12 @@ def plan(R, n_song, n_total, dilate, bend):
     """Where time bends. Returns grid times, speed (1 = normal), pitch offset in cents, and the events."""
     t = np.arange(0, n_total + HP, HP) / SR
     end = n_song / SR
+    ends = set(R["ends"])                  # a pause counts only when it ends a phrase, not inside a quiet passage
     ev = []
     for g0, g1 in R["gaps"]:
         if g1 >= end - 0.5:
             ev.append(("ending", g0, g1, 0.8))
-        elif g1 - g0 >= 1.0 and g0 > 2.0:
+        elif g1 - g0 >= 1.0 and g0 > 2.0 and g0 in ends:
             ev.append(("pause", g0, g1, float(np.clip(0.3 + 0.7 * (g1 - g0 - 1.0) / 2.5, 0.3, 1.0))))
     if not any(k == "ending" for k, *_ in ev):
         ev.append(("ending", end - 0.5, end, 0.8))

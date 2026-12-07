@@ -48,8 +48,8 @@ def build(x, a):
     N = x.shape[1]
     L, end = N + int(a.tail * SR), N / SR
     R = listen.analyze(x, lambda *_: None)
-    P, phi = (60.0 / a.bpm, 0.0) if a.bpm else f1.estimate_beat(x.mean(axis=0))
-    log(f"beat {P:.4f}s ({60 / P:.1f} bpm)")
+    P, phi = f1.estimate_beat(x.mean(axis=0), period=60.0 / a.bpm if a.bpm else None)
+    log(f"beat {P:.4f}s ({60 / P:.1f} bpm), first beat at {phi:.2f}s")
 
     A, harm, act = G.tonal_split(x, L)
     T = A.shape[1]
@@ -123,7 +123,9 @@ def build(x, a):
 
     # ---- glissando
     Sat = lambda t: float(np.interp(t, tt, S))
-    rises = [(g1, float(np.clip(g1 - g0, 1.5, 2.5)), 0.4) for g0, g1 in R["gaps"] if g1 - g0 >= 1.5 and g1 < end - 3]
+    ends = set(R["ends"])                  # a pause counts only when it ends a phrase, not inside a quiet passage
+    rises = [(g1, float(np.clip(g1 - g0, 1.5, 2.5)), 0.4) for g0, g1 in R["gaps"]
+             if g1 - g0 >= 1.5 and g1 < end - 3 and g0 in ends]
     rises += [(b, float(np.clip(b - a_, 3.0, 6.0)), 0.35) for a_, b in R["lifts"]
               if Sat(b) >= 0.6 and Sat(b) - Sat(a_) >= 0.2]
     W = np.zeros((2, T, G.F), np.float32)
@@ -155,14 +157,21 @@ def build(x, a):
     swell = np.zeros((2, L), np.float32)
     nb = 0
     for k, (g0, g1) in enumerate(R["gaps"]):
-        if a.swell > 0 and g1 - g0 >= 1.2 and g1 < end - 3:
+        if a.swell > 0 and g1 - g0 >= 1.2 and g1 < end - 3 and g0 in ends:
             air.breath(swell, harm, g1, rel=0.18 * a.swell, seed=k)
             nb += 1
     log(f"space done, {len(R['ends'])} throws, {nb} breaths")
 
     stems = {"halo": g * halo, "bloom": g * bloom, "gliss": g * gliss,
              "glints": glint, "space": space, "breaths": swell}
-    duck = (1 - 0.1 * air.to_samples(act, tt, L)) * a.depth
+    base = 1 - 0.1 * air.to_samples(act, tt, L)
+    duck = base * a.depth
+    # while the music plays the layer stays under the song; pauses that end a phrase, and the ending, may ring
+    free = [(g0 - 0.25, g1 + 0.5) for g0, g1 in R["gaps"] if g0 in ends or g1 >= end - 0.5]
+    cg, worst, share = air.ceiling_gain(dry, sum(stems.values()) * base, free, a.ceiling, N)
+    if cg is not None:
+        duck = duck * cg
+        log(f"ceiling: held the layer under the song for {100 * share:.1f}% of it, by up to {worst:.1f} dB")
     fade = int(3 * SR)
     for k in stems:
         stems[k] = (stems[k] * duck).astype(np.float32)
@@ -204,6 +213,9 @@ def main(argv=None):
     p.add_argument("--swell", type=float, default=1.0, help="reversed breath before phrases (0 = off)")
     p.add_argument("--echo-beats", type=float, default=0.75)
     p.add_argument("--hall", type=float, default=4.0, help="hall decay, seconds")
+    p.add_argument("--ceiling", type=float, default=-2.0,
+                   help="while the music plays, the layer stays at least this many dB under the song (pauses exempt); "
+                        "99 turns it off")
     p.add_argument("--halo-db", type=float, default=-10.5, help="halo+ladder+glissando level relative to the song")
     p.add_argument("--space-db", type=float, default=-15.0, help="echo+hall level relative to the song")
     p.add_argument("--dilate", type=float, default=0.28,
@@ -211,7 +223,8 @@ def main(argv=None):
     p.add_argument("--bend", type=float, default=40.0,
                    help="time dilation: how far pitch sinks at the deepest pause, in cents (0 = off)")
     p.add_argument("--tail", type=float, default=12.0)
-    p.add_argument("--bpm", type=float, default=0.0, help="override tempo detection")
+    p.add_argument("--bpm", type=float, default=0.0,
+                   help="the song's pulse, if detection is off; fine-tuned within 2%%, and the beat grid is still found")
     p.add_argument("--seed", type=int, default=9)
     p.add_argument("--title", default="")
     a = p.parse_args(argv)
