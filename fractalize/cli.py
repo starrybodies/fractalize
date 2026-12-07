@@ -21,6 +21,7 @@ echoed or reversed - so the layer cannot be in a different key or tuning from th
            in tune again as the next phrase lands (warp.py). The ending slows and never picks back up.
 """
 import argparse
+import json
 import os
 import shutil
 import subprocess
@@ -200,6 +201,8 @@ def main(argv=None):
     p.add_argument("inp")
     p.add_argument("out", nargs="?", help='output file (.mp3, .wav or .flac); default "<input> 9D.mp3" next to the input')
     p.add_argument("--stems", help="folder to write each layer into (FLAC)")
+    p.add_argument("--map", help="write where each moment of the song lands in the output (JSON), "
+                                 "so a player can switch between the two and keep its place")
     p.add_argument("--depth", type=float, default=1.0, help="amount of the whole added layer")
     p.add_argument("--sustain", type=float, default=10.0, help="seconds notes ring on in the quiet")
     p.add_argument("--sustain-busy", type=float, default=3.5, help="seconds notes ring on while the song is full")
@@ -245,13 +248,23 @@ def main(argv=None):
     if cut > N + SR:
         ramp[-SR:] = np.linspace(1, 0, SR, dtype=np.float32)
     mix = mix[:, :cut] * ramp
+    knots = [[0.0, 0.0], [N / SR, N / SR]]
     if a.dilate > 0 or a.bend > 0:               # song and layer bend together, after everything else
         from . import warp
         mix = warp.apply(mix, R, N, a.dilate, a.bend, log)
+        knots = []                               # song time -> output time, wherever the audio was left alone
+        for s0, s1, off in warp.apply.untouched:
+            for t in (s0, min(s1, N)):
+                if t <= N and (not knots or t / SR > knots[-1][0]):
+                    knots.append([t / SR, (t + off) / SR])
     li, lo = f1.lufs(a.inp), export(mix, "mix.lufs")
     gain = (li - lo) if (li is not None and lo is not None) else 0.0
     log(f"loudness in {li} LUFS, mix {lo} LUFS, gain {gain:+.2f} dB")
     export(mix, a.out, gain, limit=True, title=a.title)
+    if a.map:
+        with open(a.map, "w") as fh:
+            json.dump({"song": round(N / SR, 3), "out": round(mix.shape[1] / SR, 3),
+                       "knots": [[round(i, 3), round(o, 3)] for i, o in knots]}, fh)
     if a.stems:
         os.makedirs(a.stems, exist_ok=True)
         for k, v in stems.items():

@@ -68,6 +68,7 @@ A five-minute song takes a minute or two on two CPU cores and needs about 3 GB o
 | `--halo-db`, `--space-db` | -8.6, -13.3 | Loudness of the layer and the hall, relative to the song |
 | `--bpm` | detected | The pulse you'd tap along to, if detection is off. fractalize fine-tunes it within 2% and still finds where the beats fall |
 | `--stems DIR` | | Also write each layer as FLAC (before time dilation) |
+| `--map FILE` | | Also write where each moment of the song lands in the output (JSON), so a player can switch between the two and keep its place |
 
 `fractalize -h` lists every option.
 
