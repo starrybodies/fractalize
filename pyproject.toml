@@ -16,6 +16,7 @@ keywords = ["audio", "music", "dsp", "spectral", "phase-vocoder", "ambient"]
 
 [project.urls]
 Homepage = "https://github.com/starrybodies/fractalize"
+Demo = "https://samu.quest/jams/fractalize/"
 
 [project.scripts]
 fractalize = "fractalize.cli:main"
