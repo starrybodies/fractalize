@@ -3,7 +3,7 @@
 # fractalize
 
 [![Listen to the demo](https://img.shields.io/badge/listen-the%20demo-c6abf3?style=flat-square)](https://samu.quest/jams/fractalize/)
-[![Latest release](https://img.shields.io/github/v/release/starrybodies/fractalize?style=flat-square&color=f5a4cb&label=release)](https://github.com/starrybodies/fractalize/releases)
+[![Version](https://img.shields.io/badge/dynamic/toml?url=https%3A%2F%2Fraw.githubusercontent.com%2Fstarrybodies%2Ffractalize%2Fmain%2Fpyproject.toml&query=%24.project.version&label=version&style=flat-square&color=f5a4cb)](#versions)
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-8fc3ef?style=flat-square)](#quick-start)
 [![MIT license](https://img.shields.io/badge/license-MIT-a4e1d0?style=flat-square)](LICENSE)
 
