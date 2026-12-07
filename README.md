@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/banner.jpg" alt="Fractalize. Threads of prismatic light rise on a harmonic ladder." width="100%"></p>
+<p align="center"><img src="docs/banner.jpg" alt="Fractalize. A fluted glass wave folds onto itself." width="100%"></p>
 
 # fractalize
 
@@ -38,7 +38,7 @@ pip install numpy scipy
 python3 -m fractalize song.mp3
 ```
 
-A five-minute song takes under a minute and a half on two CPU cores and needs about 4.5 GB of memory. Both grow with the song's length.
+A five-minute song takes a minute or two on two CPU cores and needs about 3 GB of memory. Both grow with the song's length: an eight-minute symphony movement took about three minutes and 4.6 GB.
 
 ## What you hear
 
@@ -116,7 +116,7 @@ reports how much of a layer's energy lands on pitches the song itself is soundin
 
 ## Notes
 
-- So far it's been tuned on three songs: a tonal, voice-led piece with real pauses, a slow soul groove with a strings intro and a spoken passage, and a bass track with drops.
+- So far it's been tuned on four pieces: a tonal, voice-led piece with real pauses, a slow soul groove with a strings intro and a spoken passage, a bass track with drops, and the choral finale of Beethoven's Ninth.
 - Levels are set by loudness, so a sub-heavy master doesn't push the layer up. The layer itself carries almost no sub-bass.
 - Only a pause that ends a phrase counts. Gaps inside a quiet passage, like the silences between spoken lines, don't bend time. A song without real pauses only gets shallow dips at its deepest breath points.
 - On slow grooves, tempo detection can lock onto double time. If the `beat` line in the log is twice what you'd tap, pass `--bpm` with the pulse you'd tap along to.

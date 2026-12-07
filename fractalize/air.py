@@ -1,5 +1,7 @@
 """air.py - the time-domain side of the 9D filter: glints, echo, hall, breaths. All of it processes the song's
 own sound; none of it generates a tone."""
+import warnings
+
 import numpy as np
 from scipy import ndimage, signal
 
@@ -8,17 +10,31 @@ from . import halo as f1
 SR = f1.SR
 
 
+def _span(x, a, b):
+    """x[:, a:b], with silence where the range runs past either end."""
+    out = np.zeros((x.shape[0], b - a), np.float32)
+    lo, hi = max(a, 0), min(b, x.shape[1])
+    if hi > lo:
+        out[:, lo - a:hi - a] = x[:, lo:hi]
+    return out
+
+
 def glints(src, events, rng, ref, target_db, n=1024, hop=256):
     """Brief highlights of single partials that are already in `src`: one harmonic catches the light and fades.
-    events: (time, Hz). Each glint peaks `target_db` below the level of `ref` around it. Returns only the highlights."""
+    events: (time, Hz). Each glint peaks `target_db` below the level of `ref` around it. Returns only the highlights.
+
+    Glints are short and sparse, so each group of overlapping ones is analysed over its own few seconds rather than
+    the whole song: the result matches a whole-song analysis, and memory no longer grows with the song's length."""
     L = src.shape[1]
-    _, _, Z = signal.stft(src, fs=SR, nperseg=n, noverlap=n - hop, axis=1)        # (2, bins, frames)
-    M = np.zeros(Z.shape, np.float32)
     fps, bw = SR / hop, SR / n
+    F = n // 2 + 1
+    Lb = L + 2 * (n // 2)                                   # the frames a whole-song analysis would have
+    T = (Lb + (-(Lb - n)) % hop - n) // hop + 1
+    plan = []
     for t0, fc in events:
         tau = rng.uniform(0.25, 0.55)
         j0 = int(t0 * fps)
-        nd = min(int(4 * tau * fps), Z.shape[2] - j0)
+        nd = min(int(4 * tau * fps), T - j0)
         if j0 < 0 or nd < 4:
             continue
         env = np.exp(-np.arange(nd) / (tau * fps))
@@ -26,21 +42,39 @@ def glints(src, events, rng, ref, target_db, n=1024, hop=256):
         k0 = fc / bw
         hw = max(1.6, 0.03 * k0)
         ks = np.arange(int(k0 - hw), int(k0 + hw) + 2)
-        ks = ks[(ks > 0) & (ks < Z.shape[1])]
+        ks = ks[(ks > 0) & (ks < F)]
         shp = np.clip(0.5 + 0.5 * np.cos(np.pi * (ks - k0) / hw), 0, 1)
         ang = (rng.uniform(-0.8, 0.8) + 1) * np.pi / 4
-        cols = j0 + np.arange(nd)
-        amp = 2 * float(np.abs(Z[:, ks][:, :, cols]).max())
-        a0, a1 = max(0, int((t0 - 0.3) * SR)), min(L, int((t0 + 0.5) * SR))
-        local = float(np.sqrt((ref[:, a0:a1] ** 2).mean()))
-        gain = float(np.clip(local * 10 ** (target_db / 20) / (amp + 1e-9), 0.3, 10.0))
-        for c, g in ((0, np.cos(ang)), (1, np.sin(ang))):
-            cur = M[c][np.ix_(ks, cols)]
-            M[c][np.ix_(ks, cols)] = np.maximum(cur, (gain * g * shp[:, None] * env[None, :]).astype(np.float32))
-    _, y = signal.istft(Z * M, fs=SR, nperseg=n, noverlap=n - hop)
+        plan.append((j0, nd, t0, ks, shp, env, ang))
+    groups = []                                             # glints that share frames are shaped together
+    for e in sorted(plan, key=lambda e: e[0]):
+        if groups and e[0] < groups[-1][1]:
+            groups[-1][0].append(e)
+            groups[-1][1] = max(groups[-1][1], e[0] + e[1])
+        else:
+            groups.append([[e], e[0] + e[1]])
     out = np.zeros((2, L), np.float32)
-    m = min(L, y.shape[1])
-    out[:, :m] = y[:, :m]
+    pad = n // hop                                          # enough neighbouring frames that the overlap-add is whole
+    for grp, jb in groups:
+        fa, fb = max(0, grp[0][0] - pad), min(T, jb + pad)
+        s0 = fa * hop - n // 2                              # where frame fa starts, in song samples
+        seg = _span(src, s0, (fb - 1) * hop - n // 2 + n)
+        _, _, Z = signal.stft(seg, fs=SR, nperseg=n, noverlap=n - hop, boundary=None, padded=False, axis=1)
+        M = np.zeros(Z.shape, np.float32)
+        for j0, nd, t0, ks, shp, env, ang in grp:
+            cols = j0 - fa + np.arange(nd)
+            amp = 2 * float(np.abs(Z[:, ks][:, :, cols]).max())
+            a0, a1 = max(0, int((t0 - 0.3) * SR)), min(L, int((t0 + 0.5) * SR))
+            local = float(np.sqrt((ref[:, a0:a1] ** 2).mean()))
+            gain = float(np.clip(local * 10 ** (target_db / 20) / (amp + 1e-9), 0.3, 10.0))
+            for c, g in ((0, np.cos(ang)), (1, np.sin(ang))):
+                cur = M[c][np.ix_(ks, cols)]
+                M[c][np.ix_(ks, cols)] = np.maximum(cur, (gain * g * shp[:, None] * env[None, :]).astype(np.float32))
+        with warnings.catch_warnings():                     # the window edges it warns about lie outside what is kept
+            warnings.simplefilter("ignore", UserWarning)
+            _, y = signal.istft(Z * M, fs=SR, nperseg=n, noverlap=n - hop, boundary=False)
+        lo, hi = max(0, s0), min(L, s0 + y.shape[1])
+        out[:, lo:hi] += y[:, lo - s0:hi - s0]
     return out
 
 
