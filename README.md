@@ -1,8 +1,17 @@
+<p align="center"><img src="docs/banner.jpg" alt="Fractalize. Threads of prismatic light rise on a harmonic ladder." width="100%"></p>
+
 # fractalize
+
+[![Listen to the demo](https://img.shields.io/badge/listen-the%20demo-c6abf3?style=flat-square)](https://samu.quest/jams/fractalize/)
+[![Latest release](https://img.shields.io/github/v/release/starrybodies/fractalize?style=flat-square&color=f5a4cb&label=release)](https://github.com/starrybodies/fractalize/releases)
+[![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-8fc3ef?style=flat-square)](#quick-start)
+[![MIT license](https://img.shields.io/badge/license-MIT-a4e1d0?style=flat-square)](LICENSE)
 
 Fold a song onto itself. Put a song through fractalize and you get its 9th-dimension version: held notes sustained and copied up their own harmonic series, voices that slide between those harmonics, an angelic echo, and time that slows down at the pauses and picks back up.
 
 The song itself plays on top as recorded, except where time bends around its pauses. Everything fractalize adds sits underneath it and moves with it.
+
+**[Hear it on samu.quest](https://samu.quest/jams/fractalize/).** A short demo plays a sketch and its 9D version, and you can switch between them while it plays.
 
 ## The rule
 
@@ -29,7 +38,7 @@ pip install numpy scipy
 python3 -m fractalize song.mp3
 ```
 
-A five-minute song takes about a minute and a half on two CPU cores and needs about 4.5 GB of memory. Both grow with the song's length.
+A five-minute song takes under a minute and a half on two CPU cores and needs about 4.5 GB of memory. Both grow with the song's length.
 
 ## What you hear
 
