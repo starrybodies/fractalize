@@ -32,7 +32,9 @@ def plan(R, n_song, n_total, dilate, bend):
         if g1 >= end - 0.5:
             ev.append(("ending", g0, g1, 0.8))
         elif g1 - g0 >= 1.0 and g0 > 2.0 and g0 in ends:
-            ev.append(("pause", g0, g1, float(np.clip(0.3 + 0.7 * (g1 - g0 - 1.0) / 2.5, 0.3, 1.0))))
+            after = (R["t"] >= g1) & (R["t"] < g1 + 1.0)            # how hard the music comes back in
+            hit = float(np.asarray(R["Ef"])[after].mean()) if after.any() else 0.0
+            ev.append(("drop" if hit >= 0.8 else "pause", g0, g1, float(np.clip(0.3 + 0.7 * (g1 - g0 - 1.0) / 2.5, 0.3, 1.0))))
     if not any(k == "ending" for k, *_ in ev):
         ev.append(("ending", end - 0.5, end, 0.8))
     # where there are no pauses for a long time, the deepest breath points get a shallow dip
@@ -52,6 +54,10 @@ def plan(R, n_song, n_total, dilate, bend):
 
         def dip(a, b):
             return np.where(t < tm, ss((t - a) / (tm - a)), 1 - ss((t - tm) / (b - tm)))
+        if kind == "drop":                         # a hard entry lands exactly in time and in tune
+            slow = np.maximum(slow, d * dip(c0 - 1.4, c1))
+            sink = np.maximum(sink, d * dip(c0 - 0.8, c1))
+            continue
         slow = np.maximum(slow, d * dip(c0 - 1.4, c1 + 0.9))                      # slows through the last notes
         sink = np.maximum(sink, d * dip(c0 - 0.8, c1 + (0.45 if kind == "breath" else 0.15)))   # true again on entry
     return t, 1 - dilate * slow, -bend * sink, sorted(ev, key=lambda e: e[1])
@@ -188,7 +194,8 @@ def apply(mix, R, n_song, dilate=0.28, bend=40.0, log=print):
     res = np.concatenate(out, axis=1)
     for kind, c0, c1, d in ev:
         log(f"  {kind:7s} {c0:6.1f}-{c1:6.1f}s  slowest {100 * (1 - dilate * d):3.0f}%"
-            + ("" if kind == "ending" else f"  lowest {-bend * d:+.0f} cents"))
+            + ("" if kind == "ending" else f"  lowest {-bend * d:+.0f} cents")
+            + ("  (lands exactly on the entry)" if kind == "drop" else ""))
     log(f"time dilation: {len(ev)} moments, +{(res.shape[1] - L) / SR:.1f}s, seams differ by at most "
         f"{20 * np.log10(seam + 1e-9):.0f} dB")
     return res

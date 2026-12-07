@@ -39,7 +39,7 @@ A five-minute song takes about a minute and a half on two CPU cores and needs ab
 - **Glints.** Now and then one harmonic that's already ringing catches the light and fades.
 - **Space.** Echo and hall. The last notes of each phrase are thrown into a longer hall.
 - **Breaths.** Before a phrase that follows a pause, its own first notes, reversed, breathe in.
-- **Time.** Around each real pause the whole piece slows, sinks a little in pitch, hangs, then picks back up, in tune again by the time the next phrase lands. Longer pauses bend further. The ending slows and never picks back up.
+- **Time.** Around each real pause the whole piece slows, sinks a little in pitch, hangs, then picks back up, in tune again by the time the next phrase lands. Longer pauses bend further. A hard entry, like a drop, lands exactly in time and in tune. The ending slows and never picks back up.
 
 ## Dials
 
@@ -56,7 +56,7 @@ A five-minute song takes about a minute and a half on two CPU cores and needs ab
 | `--swell` | 1.0 | Reversed breaths before phrases; 0 turns them off |
 | `--sustain` | 10 | Seconds a note rings on in quiet passages |
 | `--ceiling` | -2 | While the music plays, the layer stays at least this many dB under the song. Pauses and the ending are exempt; 99 turns it off |
-| `--halo-db`, `--space-db` | -10.5, -15 | Levels of the layer and the hall, relative to the song |
+| `--halo-db`, `--space-db` | -8.6, -13.3 | Loudness of the layer and the hall, relative to the song |
 | `--bpm` | detected | The pulse you'd tap along to, if detection is off. fractalize fine-tunes it within 2% and still finds where the beats fall |
 | `--stems DIR` | | Also write each layer as FLAC (before time dilation) |
 
@@ -107,7 +107,8 @@ reports how much of a layer's energy lands on pitches the song itself is soundin
 
 ## Notes
 
-- So far it's been tuned on two songs: a tonal, voice-led piece with real pauses, and a slow soul groove with a strings intro and a spoken passage.
+- So far it's been tuned on three songs: a tonal, voice-led piece with real pauses, a slow soul groove with a strings intro and a spoken passage, and a bass track with drops.
+- Levels are set by loudness, so a sub-heavy master doesn't push the layer up. The layer itself carries almost no sub-bass.
 - Only a pause that ends a phrase counts. Gaps inside a quiet passage, like the silences between spoken lines, don't bend time. A song without real pauses only gets shallow dips at its deepest breath points.
 - On slow grooves, tempo detection can lock onto double time. If the `beat` line in the log is twice what you'd tap, pass `--bpm` with the pulse you'd tap along to.
 - Output is 48 kHz. The log lists every moment where time bends.
