@@ -91,6 +91,13 @@ def breath(out, src, t_on, rel=0.3, t60=2.2, length=1.4, seed=5):
     out[:, s_on - m:s_on] += rel * pk * wet / (np.abs(wet).max() + 1e-9)
 
 
+def loudness_db(x):
+    """Level as loudness meters hear it (roughly K-weighted): sub-bass counts for little, presence for a bit more."""
+    y = signal.sosfilt(signal.butter(2, 100, "high", fs=SR, output="sos"), x, axis=1)
+    y = y + 0.58 * signal.sosfilt(signal.butter(1, 1500, "high", fs=SR, output="sos"), y, axis=1)
+    return 10 * np.log10(float((y.astype(np.float64) ** 2).mean()) + 1e-20)
+
+
 def ceiling_gain(dry, layer, free, ceil_db, n_song, win=3.0, hop=0.25):
     """Per-sample gain that keeps `layer` at least -ceil_db dB under the song's level over the last few seconds,
     wherever the music is playing. `free` lists (t0, t1) spans where the layer may ring above the song (pauses that

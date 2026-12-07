@@ -135,8 +135,8 @@ def build(x, a):
     del W, Hs, A
     log(f"glissando done, {len(rises)} rises")
 
-    ref = air.rms_db(x)
-    g = 10 ** ((ref + a.halo_db - air.rms_db((halo + bloom + gliss)[:, :N])) / 20)
+    ref_lu = air.loudness_db(x)                 # levels are set by loudness, so sub-bass doesn't pull the layer up
+    g = 10 ** ((ref_lu + a.halo_db - air.loudness_db((halo + bloom + gliss)[:, :N])) / 20)
     dry = np.zeros((2, L), np.float32)
     dry[:, :N] = x
     # each glint is set against what is sounding around it, so it stays a glint in loud and quiet passages alike
@@ -146,7 +146,7 @@ def build(x, a):
     hbp = signal.sosfilt(signal.butter(2, [250, 5000], "band", fs=SR, output="sos"), harm, axis=1).astype(np.float32)
     echo = air.pingpong(hbp, a.echo_beats * P, 0.5)
     space = air.hall(0.6 * hbp + echo, a.hall) + 0.5 * echo
-    gs = 10 ** ((ref + a.space_db - air.rms_db(space[:, :N])) / 20)
+    gs = 10 ** ((ref_lu + a.space_db - air.loudness_db(space[:, :N])) / 20)
     thr_s = air.to_samples(thr, tt, L)
     e2 = air.pingpong(hbp * thr_s, a.echo_beats * P, 0.6, taps=7)
     throw = 0.9 * air.hall(hbp * thr_s + e2, 2 * a.hall, seed=11) + 0.7 * e2
@@ -216,8 +216,8 @@ def main(argv=None):
     p.add_argument("--ceiling", type=float, default=-2.0,
                    help="while the music plays, the layer stays at least this many dB under the song (pauses exempt); "
                         "99 turns it off")
-    p.add_argument("--halo-db", type=float, default=-10.5, help="halo+ladder+glissando level relative to the song")
-    p.add_argument("--space-db", type=float, default=-15.0, help="echo+hall level relative to the song")
+    p.add_argument("--halo-db", type=float, default=-8.6, help="loudness of halo+ladder+glissando relative to the song, dB")
+    p.add_argument("--space-db", type=float, default=-13.3, help="loudness of echo+hall relative to the song, dB")
     p.add_argument("--dilate", type=float, default=0.28,
                    help="time dilation: how far the piece slows at its deepest pause (0.28 = to 72%% speed, 0 = off)")
     p.add_argument("--bend", type=float, default=40.0,
