@@ -40,11 +40,17 @@ def plan(R, n_song, n_total, dilate, bend):
     # where there are no pauses for a long time, the deepest breath points get a shallow dip
     Ef = ndimage.uniform_filter1d(np.asarray(R["Ef"], np.float64), int(0.5 * SR / 1024))
     pk, pr = signal.find_peaks(-Ef, prominence=0.45)
+    kept = R.get("keeps_time")
     for i in pk[np.argsort(-pr["prominences"])]:
         tp = float(R["t"][i])
         far = all(max(a - tp, tp - b, 0) > (25 if k == "breath" else 15) for k, a, b, _ in ev)
-        if 5 < tp < end - 10 and far:
+        steady = kept is not None and float(np.interp(tp, R["t"], kept)) >= 0.5   # a groove that keeps time
+        if 5 < tp < end - 10 and far and not steady:
             ev.append(("breath", tp - 0.3, tp + 0.3, 0.3))
+    if R.get("fold"):                                      # the fold replaces whatever bend sat at the return
+        tc, k = R["fold"]
+        ev = [e for e in ev if not (e[0] != "ending" and tc - 8.0 <= e[2] <= tc + 2.0)]
+        ev.append(("fold", tc - 2.2, tc, 1.0 + 0.35 * k))
     slow, sink = np.zeros(len(t)), np.zeros(len(t))
     for kind, c0, c1, d in ev:
         if kind == "ending":                       # a ritardando that never picks back up; pitch stays true
@@ -54,13 +60,13 @@ def plan(R, n_song, n_total, dilate, bend):
 
         def dip(a, b):
             return np.where(t < tm, ss((t - a) / (tm - a)), 1 - ss((t - tm) / (b - tm)))
-        if kind == "drop":                         # a hard entry lands exactly in time and in tune
+        if kind in ("drop", "fold"):               # a hard entry lands exactly in time and in tune
             slow = np.maximum(slow, d * dip(c0 - 1.4, c1))
             sink = np.maximum(sink, d * dip(c0 - 0.8, c1))
             continue
         slow = np.maximum(slow, d * dip(c0 - 1.4, c1 + 0.9))                      # slows through the last notes
         sink = np.maximum(sink, d * dip(c0 - 0.8, c1 + (0.45 if kind == "breath" else 0.15)))   # true again on entry
-    return t, 1 - dilate * slow, -bend * sink, sorted(ev, key=lambda e: e[1])
+    return t, np.maximum(1 - dilate * slow, 0.25), -bend * sink, sorted(ev, key=lambda e: e[1])
 
 
 def hpss(x):
@@ -195,7 +201,7 @@ def apply(mix, R, n_song, dilate=0.28, bend=40.0, log=print):
     for kind, c0, c1, d in ev:
         log(f"  {kind:7s} {c0:6.1f}-{c1:6.1f}s  slowest {100 * (1 - dilate * d):3.0f}%"
             + ("" if kind == "ending" else f"  lowest {-bend * d:+.0f} cents")
-            + ("  (lands exactly on the entry)" if kind == "drop" else ""))
+            + ("  (lands exactly on the entry)" if kind in ("drop", "fold") else ""))
     log(f"time dilation: {len(ev)} moments, +{(res.shape[1] - L) / SR:.1f}s, seams differ by at most "
         f"{20 * np.log10(seam + 1e-9):.0f} dB")
     return res

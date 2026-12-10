@@ -125,6 +125,32 @@ def breath(out, src, t_on, rel=0.3, t60=2.2, length=1.4, seed=5):
     out[:, s_on - m:s_on] += rel * pk * wet / (np.abs(wet).max() + 1e-9)
 
 
+def sidechain(kicks, L, P, depth_db, makeup_db=1.5):
+    """Gain (L,) that dips the layer under each kick and lets it swell back before the next, the way house
+    producers sidechain their pads. kicks: (times, weights 0..1); a weight of 1 dips by depth_db. Up to
+    makeup_db of what the dips take is given back between the kicks, so the layer moves without receding."""
+    g = np.ones(L, np.float32)
+    times, w = kicks
+    if depth_db <= 0 or not len(times):
+        return g
+    na = int(0.004 * SR)                                 # in fast, hold through the kick's body, out slowly
+    nh = int(float(np.clip(0.1 * P, 0.03, 0.07)) * SR)
+    nr = int(float(np.clip(0.5 * P, 0.15, 0.35)) * SR)
+    shape = np.concatenate([np.sin(np.linspace(0, np.pi / 2, na)) ** 2, np.ones(nh),
+                            0.5 + 0.5 * np.cos(np.linspace(0, np.pi, nr))]).astype(np.float32)
+    for t0, wk in zip(times, w):
+        i = int((t0 - 0.008) * SR)                       # the onset is found a few ms in; dip from the hit itself
+        if i < 0 or i >= L or wk < 0.02:
+            continue
+        seg = 1 - (1 - 10 ** (-depth_db * wk / 20)) * shape
+        j = min(L, i + len(seg))
+        np.minimum(g[i:j], seg[:j - i], out=g[i:j])
+    if makeup_db > 0:
+        avg = ndimage.uniform_filter1d(g, int(2 * P * SR), mode="nearest")
+        g *= np.clip(1 / avg, 1, 10 ** (makeup_db / 20)).astype(np.float32)
+    return g
+
+
 def loudness_db(x):
     """Level as loudness meters hear it (roughly K-weighted): sub-bass counts for little, presence for a bit more."""
     y = signal.sosfilt(signal.butter(2, 100, "high", fs=SR, output="sos"), x, axis=1)
