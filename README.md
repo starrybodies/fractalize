@@ -7,7 +7,7 @@
 [![Python 3.9+](https://img.shields.io/badge/python-3.9%2B-8fc3ef?style=flat-square)](#quick-start)
 [![MIT license](https://img.shields.io/badge/license-MIT-a4e1d0?style=flat-square)](LICENSE)
 
-Fold a song onto itself. Put a song through fractalize and you get its 9th-dimension version: held notes sustained and copied up their own harmonic series, voices that slide between those harmonics, an angelic echo, and time that slows down at the pauses and picks back up.
+Fold a song onto itself. Put a song through fractalize and you get its 9th-dimension version: held notes sustained and copied up their own harmonic series, voices that slide between those harmonics, an angelic echo, and time that slows down at the pauses and picks back up. It follows the song as it goes: the layer moves with the kick, and every song gets one signature fold at its biggest return.
 
 The song itself plays on top as recorded, except where time bends around its pauses. Everything fractalize adds sits underneath it and moves with it.
 
@@ -38,7 +38,7 @@ pip install numpy scipy
 python3 -m fractalize song.mp3
 ```
 
-A five-minute song takes a minute or two on two CPU cores and needs about 3 GB of memory. Both grow with the song's length: an eight-minute symphony movement took about three minutes and 4.6 GB.
+A five-minute song takes a minute or two on two CPU cores and needs about 3 GB of memory. Both grow with the song's length: an eight-minute symphony movement took about three minutes and 4.9 GB.
 
 ## What you hear
 
@@ -49,6 +49,8 @@ A five-minute song takes a minute or two on two CPU cores and needs about 3 GB o
 - **Space.** Echo and hall. The last notes of each phrase are thrown into a longer hall.
 - **Breaths.** Before a phrase that follows a pause, its own first notes, reversed, breathe in.
 - **Time.** Around each real pause the whole piece slows, sinks a little in pitch, hangs, then picks back up, in tune again by the time the next phrase lands. Longer pauses bend further. A hard entry, like a drop, lands exactly in time and in tune. The ending slows and never picks back up.
+- **Groove.** Where a steady kick runs, the layer dips under each hit and swells back before the next, like a sidechained pad, and the glissando climbs on the kick's grid. While the kick or the hats keep strict time, the shallow dips at breath points are left out, so time only bends where the song itself pauses. A song without a settled pulse is left alone.
+- **Fold.** Each song gets one signature moment at its biggest return: the kick coming back after a breakdown, a phrase landing after a pause, or the arrival of a big rise. On the way in, every rung of the ladder opens, the layer swells and the ringing chord climbs an octave, while time bends further than anywhere else in the song. It lands exactly on the return, which rings out in echoes on two time scales and a long hall.
 
 ## Dials
 
@@ -63,6 +65,8 @@ A five-minute song takes a minute or two on two CPU cores and needs about 3 GB o
 | `--glint` | 1.0 | How often a harmonic glints; 0 means never |
 | `--throw` | 1.0 | Echo and long hall on the ends of phrases |
 | `--swell` | 1.0 | Reversed breaths before phrases; 0 turns them off |
+| `--duck` | 6 | How far the layer dips under each kick where a steady kick runs, in dB. 0 turns off the whole groove response |
+| `--fold` | 1.0 | Strength of the song's one signature fold; 0 turns it off |
 | `--sustain` | 10 | Seconds a note rings on in quiet passages |
 | `--ceiling` | -2 | While the music plays, the layer stays at least this many dB under the song. Pauses and the ending are exempt; 99 turns it off |
 | `--halo-db`, `--space-db` | -8.6, -13.3 | Loudness of the layer and the hall, relative to the song |
@@ -77,7 +81,8 @@ Tempo and pitch are separate dials on purpose. A tape slowing to 72% would drop 
 ## Earlier versions
 
 ```bash
-fractalize song.mp3 --dilate 0 --bend 0   # v3: the responsive layer, no time dilation
+fractalize song.mp3 --duck 0 --fold 0     # v4: time dilation, without the groove or the fold
+fractalize song.mp3 --duck 0 --fold 0 --dilate 0 --bend 0   # v3: the responsive layer, no time dilation
 fractalize-v1 song.mp3 out.mp3            # v1: the original halo, one technique across the whole song
 ```
 
@@ -87,7 +92,7 @@ fractalize-v1 song.mp3 out.mp3            # v1: the original halo, one technique
 python3 -m fractalize.listen song.mp3
 ```
 
-prints the pauses, phrase ends and lifts fractalize will respond to.
+prints the pauses, phrase ends, lifts and groove fractalize will respond to, and where it will put the fold.
 
 ## Check the tuning
 
@@ -101,9 +106,9 @@ reports how much of a layer's energy lands on pitches the song itself is soundin
 
 | File | Job |
 | --- | --- |
-| `listen.py` | Finds the song's energy, brightness, accents, pauses, phrase ends and lifts |
+| `listen.py` | Finds the song's energy, brightness, accents, pauses, phrase ends and lifts, its steady kicks and hats, and its biggest return |
 | `grow.py` | The spectral core: separates notes from hits, sustains the partials, builds the harmonic ladder, glissandi and rises, and resynthesizes with scattered phases so every pitch stays and every edge dissolves |
-| `air.py` | Glints, echo, hall and breaths |
+| `air.py` | Glints, echo, hall, breaths, and the dips under the kick |
 | `warp.py` | Time dilation: a phase-locked vocoder for the notes, short-frame overlap-add for the hits, true varispeed for pitch. Audio outside the dilated moments passes through sample for sample |
 | `cli.py` | Conducts everything and matches the original's loudness |
 | `halo.py` | v1, and the spectral helpers the rest builds on |
@@ -113,11 +118,12 @@ reports how much of a layer's energy lands on pitches the song itself is soundin
 - **v1.** The halo: sustain, harmonic copies, glissando and echo, the same everywhere in the song.
 - **v2.** Invented new voices from a guessed key. Out of tune, and retired.
 - **v3.** v1's sound, listening to the song.
-- **v4.** v3 plus time dilation. The current default.
+- **v4.** v3 plus time dilation.
+- **v5.** v4 plus the groove and the fold. The current default.
 
 ## Notes
 
-- So far it's been tuned on four pieces: a tonal, voice-led piece with real pauses, a slow soul groove with a strings intro and a spoken passage, a bass track with drops, and the choral finale of Beethoven's Ninth.
+- So far it's been tuned on five pieces: a tonal, voice-led piece with real pauses, a slow soul groove with a strings intro and a spoken passage, a bass track with drops, the choral finale of Beethoven's Ninth, and a seven-minute house track.
 - Levels are set by loudness, so a sub-heavy master doesn't push the layer up. The layer itself carries almost no sub-bass.
 - Only a pause that ends a phrase counts. Gaps inside a quiet passage, like the silences between spoken lines, don't bend time. A song without real pauses only gets shallow dips at its deepest breath points.
 - On slow grooves, tempo detection can lock onto double time. If the `beat` line in the log is twice what you'd tap, pass `--bpm` with the pulse you'd tap along to.
